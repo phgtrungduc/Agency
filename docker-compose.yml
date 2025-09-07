@@ -1,0 +1,285 @@
+version: '3.8'
+
+services:
+  # Infrastructure Services
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: agency-sqlserver
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong@Passw0rd
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - agency-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: agency-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - agency-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: agency-rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin123
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - agency-network
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: agency-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - agency-network
+
+  # API Gateway
+  gateway:
+    build:
+      context: .
+      dockerfile: src/Gateway/Agency.Gateway/Dockerfile
+    container_name: agency-gateway
+    ports:
+      - "5000:80"
+      - "5001:443"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=https://+:443;http://+:80
+      - ASPNETCORE_Kestrel__Certificates__Default__Password=password
+      - ASPNETCORE_Kestrel__Certificates__Default__Path=/https/aspnetapp.pfx
+    volumes:
+      - ~/.aspnet/https:/https:ro
+    depends_on:
+      - user-service
+      - agency-service
+      - inventory-service
+      - transaction-service
+    networks:
+      - agency-network
+
+  # Core Services
+  user-service:
+    build:
+      context: .
+      dockerfile: src/Services/Core/Agency.UserService/Dockerfile
+    container_name: agency-user-service
+    ports:
+      - "5101:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  agency-service:
+    build:
+      context: .
+      dockerfile: src/Services/Core/Agency.AgencyService/Dockerfile
+    container_name: agency-agency-service
+    ports:
+      - "5102:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: src/Services/Core/Agency.InventoryService/Dockerfile
+    container_name: agency-inventory-service
+    ports:
+      - "5103:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+      - Elasticsearch__Uri=http://elasticsearch:9200
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+      - elasticsearch
+    networks:
+      - agency-network
+
+  transaction-service:
+    build:
+      context: .
+      dockerfile: src/Services/Core/Agency.TransactionService/Dockerfile
+    container_name: agency-transaction-service
+    ports:
+      - "5104:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  # Business Services
+  crm-service:
+    build:
+      context: .
+      dockerfile: src/Services/Business/Agency.CrmService/Dockerfile
+    container_name: agency-crm-service
+    ports:
+      - "5201:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  marketing-service:
+    build:
+      context: .
+      dockerfile: src/Services/Business/Agency.MarketingService/Dockerfile
+    container_name: agency-marketing-service
+    ports:
+      - "5202:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  document-service:
+    build:
+      context: .
+      dockerfile: src/Services/Business/Agency.DocumentService/Dockerfile
+    container_name: agency-document-service
+    ports:
+      - "5203:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: src/Services/Business/Agency.NotificationService/Dockerfile
+    container_name: agency-notification-service
+    ports:
+      - "5204:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+    networks:
+      - agency-network
+
+  # Domain Services
+  realestate-service:
+    build:
+      context: .
+      dockerfile: src/Services/Domain/Agency.RealEstateService/Dockerfile
+    container_name: agency-realestate-service
+    ports:
+      - "5301:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=AgencyDB;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__UserName=admin
+      - RabbitMQ__Password=admin123
+      - Redis__ConnectionString=redis:6379
+      - Elasticsearch__Uri=http://elasticsearch:9200
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+      - elasticsearch
+    networks:
+      - agency-network
+
+volumes:
+  sqlserver_data:
+  redis_data:
+  rabbitmq_data:
+  elasticsearch_data:
+
+networks:
+  agency-network:
+    driver: bridge
