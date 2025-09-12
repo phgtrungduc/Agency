@@ -1,12 +1,14 @@
 using Agency.AgencyService.Extensions;
 using Agency.Shared.Domain.Data;
-using Agency.BuildingBlocks.WebHost.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add common services
-builder.AddCommonServices();
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddHealthChecks();
 
 // Add Entity Framework
 builder.Services.AddDbContext<AgencyDbContext>(options =>
@@ -18,7 +20,16 @@ builder.Services.AddAgencyServices(builder.Configuration);
 var app = builder.Build();
 
 // Use common middleware
-app.UseCommonMiddleware();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.MapHealthChecks("/health");
 
 // Auto-migrate database
 using (var scope = app.Services.CreateScope())

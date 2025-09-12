@@ -23,7 +23,6 @@
     <ProjectReference Include="..\..\..\Shared\Agency.Shared.Contracts\Agency.Shared.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\Agency.Shared.EventBus\Agency.Shared.EventBus.csproj" />
     <ProjectReference Include="..\..\..\Shared\Agency.Shared.Security\Agency.Shared.Security.csproj" />
-    <ProjectReference Include="..\..\..\BuildingBlocks\Agency.BuildingBlocks.WebHost\Agency.BuildingBlocks.WebHost.csproj" />
   </ItemGroup>
 
 </Project>
